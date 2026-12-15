@@ -43,28 +43,43 @@ def test_sorts_numerically_not_lexically() -> None:
     assert candidates(cask) == ["4.10.2", "4.9.1", "4.2.0"]  # 4.10 > 4.9
 
 
-def test_picks_latest_minus_two() -> None:
-    version, versions = pick(CASK)
-    assert (version, versions) == ("4.3.3", ["4.10.2", "4.8.13", "4.3.3"])
+def test_picks_the_newest_release_two_minors_behind() -> None:
+    # latest 4.10.2 -> target the 4.8 line -> its newest known release
+    assert pick(CASK) == ("4.8.13", ["4.10.2", "4.8.13", "4.3.3"])
 
 
-@pytest.mark.parametrize(
-    ("cask", "expected"),
-    [
-        ({"version": "4.10.2"}, "4.10.2"),  # only one candidate: clamp
-        (
-            {"version": "4.10.2", "variations": {"s": {"version": "4.8.13"}}},
-            "4.8.13",
-        ),  # two: oldest
-    ],
-)
-def test_clamps_when_fewer_than_three_versions(cask: dict, expected: str) -> None:
-    assert pick(cask)[0] == expected
+def test_a_newer_in_between_minor_is_not_chosen() -> None:
+    """4.9.1 sits between latest and the target, so it is too new."""
+    cask = {
+        "version": "4.10.2",
+        "variations": {
+            "a": {"version": "4.9.1"},
+            "b": {"version": "4.8.13"},
+            "c": {"version": "4.3.3"},
+        },
+    }
+    assert pick(cask)[0] == "4.8.13"
 
 
-def test_lag_is_configurable() -> None:
-    assert pick(CASK, lag=0)[0] == "4.10.2"
-    assert pick(CASK, lag=1)[0] == "4.8.13"
+def test_uses_the_nearest_older_release_when_the_target_minor_is_missing() -> None:
+    # latest 4.12.1 -> target 4.10, which Homebrew does not list -> nearest older known
+    cask = {
+        "version": "4.12.1",
+        "variations": {"s": {"version": "4.8.13"}, "v": {"version": "4.3.3"}},
+    }
+    assert pick(cask)[0] == "4.8.13"
+
+
+def test_falls_back_to_the_oldest_when_nothing_is_old_enough() -> None:
+    assert pick({"version": "4.10.2"})[0] == "4.10.2"
+    cask = {"version": "4.10.2", "variations": {"s": {"version": "4.9.0"}}}
+    assert pick(cask)[0] == "4.9.0"  # both newer than the 4.8 target: oldest known
+
+
+def test_minor_lag_is_configurable() -> None:
+    assert pick(CASK, minor_lag=0)[0] == "4.10.2"
+    assert pick(CASK, minor_lag=1)[0] == "4.8.13"  # target 4.9 -> nearest older is 4.8.13
+    assert pick(CASK, minor_lag=7)[0] == "4.3.3"  # target 4.3
 
 
 def test_check_mode_detects_stale_file(tmp_path: Path) -> None:
@@ -73,14 +88,33 @@ def test_check_mode_detects_stale_file(tmp_path: Path) -> None:
     args = ["--input", str(cask_file), "--output", str(out)]
     assert main([*args, "--check"]) == 1  # missing
     assert main(args) == 0
-    assert 'MARKETING_VERSION = "4.3.3"' in out.read_text()
+    assert 'MARKETING_VERSION = "4.8.13"' in out.read_text()
     assert main([*args, "--check"]) == 0
     cask_file.write_text(json.dumps({**CASK, "version": "4.11.0"}))
     assert main([*args, "--check"]) == 1  # Homebrew moved on
 
 
+def test_generated_output_is_already_ruff_formatted(tmp_path: Path) -> None:
+    """The weekly PR must pass CI's `ruff format --check` with no manual step."""
+    import shutil
+    import subprocess
+
+    ruff = shutil.which("ruff")
+    if ruff is None:
+        pytest.skip("ruff not installed")
+    out = tmp_path / "client_version.py"
+    out.write_text(render(CASK))
+    for single in ({"version": "4.10.2"}, CASK):
+        out.write_text(render(single))
+        result = subprocess.run(
+            [ruff, "format", "--check", "--isolated", str(out)], capture_output=True, text=True
+        )
+        assert result.returncode == 0, result.stdout + result.stderr
+
+
 def test_generated_module_is_valid_and_consistent() -> None:
-    assert client_version.CANDIDATES[client_version.VERSION_LAG] == client_version.MARKETING_VERSION
+    assert client_version.MARKETING_VERSION in client_version.CANDIDATES
+    assert client_version.MINOR_LAG == 2
     assert render({"version": "4.10.2", "variations": {}}).count("MARKETING_VERSION") == 1
 
 

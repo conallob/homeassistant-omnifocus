@@ -119,7 +119,9 @@ When this integration registers itself with the sync server it reports an OmniFo
 (`ApplicationMarketingVersion`). That version is **tracked, not hardcoded**: a weekly workflow reads
 [Homebrew's OmniFocus cask](https://formulae.brew.sh/cask/omnifocus), takes the distinct versions in
 the current OmniFocus 4 line (e.g. `4.10.2`, `4.8.13`, `4.3.3`: the newest release plus the newest
-for each older macOS) and uses the one two places behind the latest. It opens a PR when that
+for each older macOS) and uses the newest release **two minor versions behind** the latest (latest
+`4.10.2` -> the 4.8 line -> `4.8.13`; if the cask has nothing in that minor, the nearest older one).
+It opens a PR when that
 changes (`scripts/update_client_version.py`, constant in `api/client_version.py`). Home Assistant
 never contacts Homebrew itself. The build identifier (`bundleVersion`) is not in the cask and
 stays pinned.
