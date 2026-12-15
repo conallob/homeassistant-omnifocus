@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from xml.sax.saxutils import escape
 
+from .client_version import MARKETING_VERSION
 from .crypto import create_id
 
 NAMESPACE = "http://www.omnigroup.com/namespace/OmniFocus/v2"
@@ -138,7 +139,7 @@ def build_client_plist(info: ClientInfo) -> bytes:
     """Build a ``.client`` registration plist."""
     return plistlib.dumps(
         {
-            "ApplicationMarketingVersion": "4.8.8",
+            "ApplicationMarketingVersion": MARKETING_VERSION,
             "CurrentFrameworkVersion": "2",
             "OFMSyncClientModelVersion": "6.0.18",
             "OFMSyncClientSupportedCapabilities": ["delta_transactions"],
