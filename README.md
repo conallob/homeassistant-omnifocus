@@ -113,6 +113,17 @@ pytest
 
 `custom_components/omnifocus/api/` is a pure-Python client with no Home Assistant imports.
 
+## Reported client version
+
+When this integration registers itself with the sync server it reports an OmniFocus version
+(`ApplicationMarketingVersion`). That version is **tracked, not hardcoded**: a weekly workflow reads
+[Homebrew's OmniFocus cask](https://formulae.brew.sh/cask/omnifocus), takes the distinct versions in
+the current OmniFocus 4 line (e.g. `4.10.2`, `4.8.13`, `4.3.3`: the newest release plus the newest
+for each older macOS) and uses the one two places behind the latest. It opens a PR when that
+changes (`scripts/update_client_version.py`, constant in `api/client_version.py`). Home Assistant
+never contacts Homebrew itself. The build identifier (`bundleVersion`) is not in the cask and
+stays pinned.
+
 ## Releasing
 
 The release tag is the single source of truth for the version; `manifest.json` in the repo
